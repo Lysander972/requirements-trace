@@ -1,0 +1,54 @@
+{
+  "name": "@lilysandros/requirements-trace",
+  "version": "0.2.0",
+  "description": "TypeScript requirements graph, Git-aware reviews, traceability checks and executable RST specifications",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Lysander972/requirements-trace.git"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=24.11.0"
+  },
+  "files": [
+    "dist",
+    "example/requirements"
+  ],
+  "bin": {
+    "requirements-trace": "./dist/main.js"
+  },
+  "exports": {
+    ".": "./dist/index.js",
+    "./*": "./dist/*.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.mjs",
+    "format": "prettier --write src test"
+  },
+  "dependencies": {
+    "@cucumber/cucumber": "13.3.0",
+    "@cucumber/gherkin": "42.0.1",
+    "@cucumber/messages": "34.2.1",
+    "effect": "4.0.0",
+    "zod": "4.6.4",
+    "type-fest": "4.41.0",
+    "ajv": "8.20.0",
+    "write-file-atomic": "7.0.0",
+    "smol-toml": "1.6.1",
+    "typescript": "6.0.3",
+    "gpt-tokenizer": "4.0.0",
+    "tree-sitter": "0.22.4",
+    "tree-sitter-rst": "0.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.11.1",
+    "@types/write-file-atomic": "4.0.3",
+    "prettier": "3.9.10"
+  }
+}

@@ -1,0 +1,138 @@
+[project]
+name = "需求追踪"
+version = "1"
+root_doc = "index"
+language = "zh_CN"
+
+[source]
+dir = "."
+include = ["index.rst", "guide/*.rst", "domains/**/*.rst"]
+
+[needs]
+id_required = true
+id_regex = "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+
+[[needs.types]]
+directive = "source"
+title = "Original source"
+prefix = ""
+color = "#9ecae1"
+style = "node"
+
+[[needs.types]]
+directive = "interpretation"
+title = "Interpretation"
+prefix = ""
+color = "#fdae6b"
+style = "node"
+
+[[needs.types]]
+directive = "decision"
+title = "Decision"
+prefix = ""
+color = "#a1d99b"
+style = "node"
+
+[[needs.types]]
+directive = "design"
+title = "Design"
+prefix = ""
+color = "#bcbddc"
+style = "node"
+
+[[needs.types]]
+directive = "implementation"
+title = "实现"
+prefix = ""
+color = "#c7e9c0"
+style = "node"
+
+[[needs.types]]
+directive = "verification"
+title = "验证"
+prefix = ""
+color = "#fdd0a2"
+style = "node"
+
+[needs.links.implements]
+outgoing = "依据"
+incoming = "下游"
+
+[needs.fields.source]
+schema = {type = "string"}
+
+[needs.fields.anchors]
+schema = {type = "string"}
+default = ""
+
+[workflow]
+audit = "required"
+bdd = true
+exempt_status = ["retired"]
+release_disallow_status = ["draft"]
+orphan_exempt_types = ["verification"]
+
+[workflow.lifecycle]
+states = ["draft", "active", "retired"]
+
+[[workflow.stages]]
+id = "sources"
+produces = "source"
+
+[[workflow.stages]]
+id = "interpretations"
+produces = "interpretation"
+depends_on = ["sources"]
+review_skill = "review-traceability"
+[[workflow.stages.trace]]
+up = "source"
+link = "implements"
+direction = "both"
+
+[[workflow.stages]]
+id = "decisions"
+produces = "decision"
+depends_on = ["interpretations"]
+review_skill = "review-traceability"
+[[workflow.stages.trace]]
+up = "interpretation"
+link = "implements"
+direction = "both"
+
+[[workflow.stages]]
+id = "designs"
+produces = "design"
+depends_on = ["decisions"]
+review_skill = "review-traceability"
+[[workflow.stages.trace]]
+up = "decision"
+link = "implements"
+direction = "both"
+
+[[workflow.stages]]
+id = "implementations"
+produces = "implementation"
+depends_on = ["designs"]
+review_skill = "review-traceability"
+[[workflow.stages.trace]]
+up = "design"
+link = "implements"
+direction = "both"
+
+[[workflow.stages]]
+id = "verifications"
+produces = "verification"
+depends_on = ["implementations"]
+review_skill = "review-traceability"
+[[workflow.stages.trace]]
+up = "implementation"
+link = "implements"
+direction = "both"
+
+[quality]
+criteria_file = "quality.toml"
+
+[quality.required]
+parent_fit = 4
+reasoning = 4
+evidence = 4
