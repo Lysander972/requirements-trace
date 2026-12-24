@@ -74,7 +74,11 @@ export class CheckArchitecture {
       );
     for (const violation of missingTargetDeclarations)
       process.stderr.write(violation + "\n");
-    if (relativeFiles.length === 0) {
+    // Declaration bundles can expose ambient modules through triple-slash
+    // references. Keep ownership for all declarations and follow imported types
+    // from implementation modules instead of treating every .d.ts as an entry.
+    const inputs = relativeFiles.filter((file) => !file.endsWith(".d.ts"));
+    if (inputs.length === 0) {
       throw new Failure("check-architecture", "架构扫描范围没有 TS 源码", {});
     }
     const ownerOf: Map<string, string> = CheckArchitecture.ownerOf(
@@ -83,7 +87,7 @@ export class CheckArchitecture {
     );
     const tsConfigFullPath: string = join(repositoryFullPath, "tsconfig.json");
     const { output, exitCode }: IReporterOutput = await cruise(
-      [...relativeFiles],
+      inputs,
       {
         baseDir: repositoryFullPath,
         ruleSet: { forbidden: model.dependencyRules() },

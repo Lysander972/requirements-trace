@@ -411,7 +411,7 @@ test("architecture compares actual imports and ownership with declared edges", (
 model {
  app = system 'App' {
    #tool description 'Calculator'
-   metadata { checks 'selfcheck' sourcePath 'tools' files ['tools/architecture/model.c4', 'tsconfig.json', '.gitignore'] }
+   metadata { checks 'selfcheck' sourcePath 'tools' publicFiles ['tsconfig.json'] files ['tools/architecture/model.c4', 'tsconfig.json', '.gitignore'] }
    alpha = container 'Caller' {
      #tool description 'Call addition'
      metadata { sourcePath 'tools/alpha' files ['tools/alpha/*.ts'] }
@@ -428,21 +428,28 @@ model {
  app.alpha -> app.beta
 }`,
   );
+  writeFileSync(
+    join(cwd, "tools/alpha/library.d.ts"),
+    "declare module 'example' { export const value: number }",
+  );
+  writeFileSync(
+    join(cwd, "tools/alpha/index.d.ts"),
+    '/// <reference path="./library.d.ts" />\nexport * from "example"',
+  );
   const caller = join(cwd, "tools/alpha/use.ts");
   writeFileSync(
     caller,
-    "import {add} from '../beta/math.ts'; export const sum=add(1,2);",
+    "import '../../tsconfig.json'; import {add} from '../beta/math.ts'; export const sum=add(1,2);",
   );
   writeFileSync(
     join(cwd, "tools/beta/math.ts"),
     "export function add(a:number,b:number){return a+b}",
   );
   cli("architecture");
-  writeFileSync(caller, "export const sum=3;");
-  assert.match(
-    cli("architecture", undefined, false).stderr,
-    /app.alpha->app.beta: 声明依赖边缺少真实代码依赖/,
-  );
+  writeFileSync(caller, "import '../../.gitignore'; export const sum=3;");
+  const invalid = cli("architecture", undefined, false).stderr;
+  assert.match(invalid, /app.alpha-outside-system/);
+  assert.match(invalid, /app.alpha->app.beta: 声明依赖边缺少真实代码依赖/);
   writeFileSync(join(cwd, "unowned.ts"), "export const n=1;");
   assert.match(
     cli("architecture", undefined, false).stderr,

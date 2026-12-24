@@ -576,6 +576,7 @@ export class ArchitectureRules {
   private static forbidContainerPairs(
     containers: readonly ArchitectureContainer[],
     allowed: ReadonlySet<string>,
+    publicFiles: readonly string[],
   ): IForbiddenRuleType[] {
     const forbidden: IForbiddenRuleType[] = [];
     for (const from of containers) {
@@ -616,14 +617,15 @@ export class ArchitectureRules {
           path: ArchitectureRules.pattern(from.sourceRelativePath, containers),
         },
         to: {
-          pathNot: containers
-            .map((container: ArchitectureContainer): string =>
+          pathNot: [
+            ...containers.map((container) =>
               ArchitectureRules.pattern(
                 container.sourceRelativePath,
                 containers,
               ),
-            )
-            .join("|"),
+            ),
+            ...publicFiles.map((file) => "^" + escapeStringRegexp(file) + "$"),
+          ].join("|"),
           dependencyTypesNot: [
             "npm",
             "core",
@@ -812,7 +814,13 @@ export class ArchitectureRules {
         });
       }
       forbidden.push(
-        ...ArchitectureRules.forbidContainerPairs(containers, allowed),
+        ...ArchitectureRules.forbidContainerPairs(
+          containers,
+          allowed,
+          elements
+            .filter((element) => element.id === root.id)
+            .flatMap((element) => element.publicFiles),
+        ),
       );
       const seeds: ReadonlySet<string> = new Set([
         root.id,

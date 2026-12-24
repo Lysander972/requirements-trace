@@ -27,7 +27,7 @@ Keep TypeScript selectors in `versions.2.designs` in bindings.json. Run `slices 
 
 ## Architecture and code alignment
 
-Put a LikeC4 project in `tools/**/*.c4`, with one `model.c4`. The package loads the model, TypeScript sources, and requirements from the same Git snapshot. A requirements-only project can omit the model. Run `requirements-trace architecture` for file ownership, symbol roles, real TypeScript dependencies and declared dependency edges. The dependency check uses the root tsconfig.json. The library exports the same checks from `@lilysandros/requirements-trace/CheckArchitecture`.
+Put a LikeC4 project in `tools/**/*.c4`, with one `model.c4`. The package loads the model, TypeScript sources, and requirements from the same Git snapshot. A requirements-only project can omit the model. Run `requirements-trace architecture` for file ownership, symbol roles, real TypeScript dependencies and declared dependency edges. The dependency check uses the root tsconfig.json. Declare shared files such as package.json in the root system’s `files` and `publicFiles` to allow imports from source containers. Standalone declaration bundles retain file ownership. The dependency scan starts from implementation modules and follows their type imports. The library exports the same checks from `@lilysandros/requirements-trace/CheckArchitecture`.
 
 Mark the root system with `checks 'selfcheck'` and its sourcePath. Use files and sourcePath on source containers, and specPath with files on documentation containers under requirements/sources. Link each source container to its specification. Use `coverage` to inspect ownership and `slices tools/architecture/model.c4` to list projection targets.
 
