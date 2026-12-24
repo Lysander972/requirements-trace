@@ -66,6 +66,42 @@ function fixture(t) {
     text: readFileSync(file, "utf8"),
   };
 }
+test("RST projects use their ID pattern and declared relationships without bindings", (t) => {
+  const { cwd, cli, file, settings, git } = fixture(t);
+  const doc = parse(readFileSync(settings, "utf8"));
+  doc.workflow.audit = "off";
+  doc.workflow.bdd = false;
+  delete doc.workflow.stages;
+  doc.needs.id_regex = "^[a-z][a-z-]+$";
+  writeFileSync(settings, stringify(doc));
+  rmSync(join(cwd, "requirements/bindings.json"));
+  const text = [
+    ".. source:: Goal",
+    "   :id: game-entry",
+    "   :status: approved",
+    "",
+    ".. interpretation:: Scope",
+    "   :id: game-scope",
+    "   :status: active",
+    "   :implements: game-entry",
+    "",
+  ].join("\n");
+  writeFileSync(file, text);
+  git("add", "requirements");
+  cli("check");
+  cli("build local");
+  cli("context --id game-scope");
+  cli("impact --id game-entry");
+  cli("verify index");
+  writeFileSync(file, text.replace("game-scope", "BAD"));
+  assert.match(cli("check", undefined, false).stderr, /无效的需求类型或 ID/);
+  writeFileSync(
+    file,
+    text.replace("implements: game-entry", "implements: missing"),
+  );
+  assert.match(cli("check", undefined, false).stderr, /关联目标不存在/);
+});
+
 test("graph, reverse links, execution and Git input isolation", (t) => {
   const { cwd, cli, text, file, git } = fixture(t);
   cli("check");

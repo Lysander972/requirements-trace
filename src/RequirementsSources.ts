@@ -206,14 +206,15 @@ export class RequirementsSources {
     repositoryFullPath: string,
     revision: Option.Option<string>,
   ): Promise<RequirementsSources> {
-    const version: BindingVersion = RequirementsSources.version(
-      repositoryFullPath,
-      revision,
-    );
     const { model, files } = await ArchitectureProject.trace(
       repositoryFullPath,
       revision,
     );
+    const version: BindingVersion = files.includes(
+      RequirementsConfig.bindingsRelativePath,
+    )
+      ? RequirementsSources.version(repositoryFullPath, revision)
+      : { needs: new Map(), designs: new Map(), historical: false };
     return new RequirementsSources(
       repositoryFullPath,
       revision,

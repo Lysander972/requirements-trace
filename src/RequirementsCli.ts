@@ -437,6 +437,12 @@ export class RequirementsCli {
     repositoryFullPath: string,
     revision: string,
   ): void {
+    if (
+      !WorkspaceTree.list(repositoryFullPath, revision, [
+        RequirementsConfig.bindingsRelativePath,
+      ]).length
+    )
+      return;
     const currentBindingsSchema: z.ZodType<CurrentBindingsVersion> = z.object({
       current_version: z.literal("2"),
     });
@@ -793,7 +799,7 @@ export class RequirementsCli {
         depth: { type: "string" },
       },
     });
-    const id: string = z.uuidv4().parse(parsed.values.id);
+    const id: string = z.string().min(1).parse(parsed.values.id);
     const documents: Option.Option<RequirementsDocuments> =
       await RequirementsCli.graph(
         repositoryFullPath,

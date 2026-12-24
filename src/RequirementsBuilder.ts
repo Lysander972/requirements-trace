@@ -149,7 +149,12 @@ export class RequirementsBuilder {
     const scheduled = [...files];
     const add = (need: Need): void => {
       const where = need.docname + ":" + need.lineno;
-      if (!types.has(need.type) || (pattern && !pattern.test(need.id)))
+      if (
+        !types.has(need.type) ||
+        (pattern && !pattern.test(need.id)) ||
+        ((!pattern || configuration.workflow.audit !== "off") &&
+          !z.uuidv4().safeParse(need.id).success)
+      )
         throw new DocumentError(
           where + " 无效的需求类型或 ID " + need.type + " " + need.id,
         );

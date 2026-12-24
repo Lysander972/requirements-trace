@@ -1,6 +1,5 @@
 import { CommandDiagnosticsFailure } from "./CommandDiagnosticsFailure.ts";
 import { Option } from "effect";
-import { z } from "zod";
 import {
   type RequirementsConfiguration,
   type RequirementsStage,
@@ -79,8 +78,6 @@ export class RequirementsGaps {
     appendErrors: (value: string) => void,
   ): void {
     for (const need of needs) {
-      if (!z.uuidv4().safeParse(need.id).success)
-        appendErrors(need.id + ": 非法 UUID v4");
       if (!configuration.types.includes(need.type))
         appendErrors(need.id + ": 未登记 need 类型 " + need.type);
       if (!configuration.links.includes("implements"))
@@ -89,12 +86,21 @@ export class RequirementsGaps {
         if (!graph.has(target))
           appendErrors(need.id + ": implements 目标不存在 " + target);
     }
-    RequirementsGaps.validateSourceRelationships(
-      configuration,
-      graph,
-      needs,
-      appendErrors,
-    );
+    if (
+      configuration.workflow.stages.some(
+        (stage) =>
+          stage.produces === "interpretation" &&
+          stage.trace.some(
+            (trace) => trace.up === "source" && trace.link === "implements",
+          ),
+      )
+    )
+      RequirementsGaps.validateSourceRelationships(
+        configuration,
+        graph,
+        needs,
+        appendErrors,
+      );
   }
 
   /**
