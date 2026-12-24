@@ -1,3 +1,5 @@
+import { ArchitectureReachability } from "./ArchitectureReachability.ts";
+export { ArchitectureReachability };
 import { Failure } from "./Failure.ts";
 import { posix } from "node:path";
 import type {
@@ -2090,41 +2092,5 @@ export class ArchitectureRules {
       escapeStringRegexp(relativePath) +
       "(/|$)"
     );
-  }
-}
-
-export class ArchitectureReachability {
-  private readonly successors: Map<string, Set<string>> = new Map();
-
-  public connect(source: string, target: string): void {
-    const targets: Option.Option<Set<string>> = Option.fromUndefinedOr(
-      this.successors.get(source),
-    );
-    if (Option.isSome(targets)) targets.value.add(target);
-    else this.successors.set(source, new Set([target]));
-  }
-
-  public expand(seeds: ReadonlySet<string>): Set<string> {
-    const reachable: Set<string> = new Set(seeds);
-    const pending: string[] = [...seeds];
-    for (let cursor: number = 0; cursor < pending.length; cursor += 1) {
-      const source: string = Option.getOrThrowWith(
-        Option.fromUndefinedOr(pending[cursor]),
-        (): Error =>
-          new Failure("derive-rules", "架构图队列缺少节点: " + String(cursor), {
-            cursor,
-          }),
-      );
-      const targets: Option.Option<Set<string>> = Option.fromUndefinedOr(
-        this.successors.get(source),
-      );
-      if (Option.isNone(targets)) continue;
-      for (const target of targets.value) {
-        if (reachable.has(target)) continue;
-        reachable.add(target);
-        pending.push(target);
-      }
-    }
-    return reachable;
   }
 }

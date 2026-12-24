@@ -13,6 +13,33 @@ import {
 import { parse, stringify } from "smol-toml";
 import { resolve, join } from "node:path";
 import { RequirementsBuilder, RequirementsGraphReader } from "../dist/index.js";
+import { ArchitectureReachability } from "../dist/ArchitectureReachability.js";
+
+test("multiple entries retain shortest paths through cycles", () => {
+  const graph = new ArchitectureReachability();
+  graph.connect("entry", "relay");
+  graph.connect("relay", "cli");
+  graph.connect("cli", "relay");
+  graph.connect("second", "cli");
+  graph.connect("cli", "native");
+  const seeds = new Set(["entry", "second"]);
+  const previous = graph.predecessors(seeds);
+  assert.deepEqual(
+    [...graph.expand(seeds)],
+    ["entry", "second", "relay", "cli", "native"],
+  );
+  assert.deepEqual(ArchitectureReachability.path(previous, "native"), [
+    "second",
+    "cli",
+    "native",
+  ]);
+  assert.deepEqual(ArchitectureReachability.path(previous, "entry"), ["entry"]);
+  assert.throws(
+    () => ArchitectureReachability.path(previous, "missing"),
+    /missing/,
+  );
+});
+
 const sourceId = "11111111-1111-4111-8111-111111111111";
 const designId = "44444444-4444-4444-8444-444444444444";
 function fixture(t) {

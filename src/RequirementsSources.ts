@@ -12,8 +12,8 @@ import {
   type TraceArchitecture,
 } from "./ArchitectureProject.ts";
 import { ArchitectureFiles } from "./ArchitectureFiles.ts";
+import { ArchitectureReachability } from "./ArchitectureReachability.ts";
 import {
-  ArchitectureReachability,
   type ArchitectureContainer,
   type ArchitectureElement,
   type ArchitectureReviewLocation,
