@@ -1,23 +1,25 @@
 import { Failure } from "./Failure.ts";
+import { CommandDiagnosticsFailure } from "./CommandDiagnosticsFailure.ts";
 import { readFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { dirname, isAbsolute, join, posix } from "node:path";
 import { Option, Record as EffectRecord } from "effect";
 import writeFileAtomic from "write-file-atomic";
 import { z } from "zod";
-import { Git } from "./Git.ts";
+import { WorkspaceTree } from "./WorkspaceTree.ts";
 import {
-  project,
-  matchesFile,
+  ArchitectureProject,
+  type TraceArchitecture,
+} from "./ArchitectureProject.ts";
+import { ArchitectureFiles } from "./ArchitectureFiles.ts";
+import {
   ArchitectureReachability,
-  type ArchitectureSnapshot,
   type ArchitectureContainer,
   type ArchitectureElement,
   type ArchitectureReviewLocation,
   type ArchitectureReviewTarget,
   type ArchitectureSpecificationLink,
-  type ArchitectureDeclarations,
-} from "./Project.ts";
+} from "./ArchitectureRules.ts";
 import { SourceText, type SourceFragment } from "./source-text.ts";
 import ts from "typescript";
 import { TypeScriptProjection } from "./TypeScriptProjection.ts";
@@ -168,7 +170,7 @@ export class RequirementsSources {
     private readonly repositoryFullPath: string,
     private readonly revision: Option.Option<string>,
     private readonly bindings: BindingVersion,
-    private readonly model: ArchitectureDeclarations,
+    private readonly model: TraceArchitecture,
     private readonly files: readonly string[],
     private readonly reviewTargets: ReadonlyMap<
       string,
@@ -208,7 +210,7 @@ export class RequirementsSources {
       repositoryFullPath,
       revision,
     );
-    const { model, files }: ArchitectureSnapshot = await project().architecture(
+    const { model, files } = await ArchitectureProject.trace(
       repositoryFullPath,
       revision,
     );
@@ -270,17 +272,17 @@ export class RequirementsSources {
       );
     const expected: readonly string[] = paths.filter(
       (relativePath: string): boolean =>
-        (relativePath.startsWith("tools/") && relativePath.endsWith(".c4")) ||
+        ArchitectureProject.isSource(relativePath) ||
         ([".ts", ".tsx"].some((extension: string): boolean =>
           relativePath.endsWith(extension),
         ) &&
           declarations.some((declaration: string): boolean =>
-            matchesFile(relativePath, declaration),
+            ArchitectureFiles.matches(relativePath, declaration),
           )),
     );
     const available: readonly RequirementsSlice[] = RequirementsSources.slices(
       expected,
-      RequirementsSources.readMany(
+      WorkspaceTree.readMany(
         repositoryFullPath,
         expected.filter(
           (relativePath: string): boolean => !relativePath.endsWith(".c4"),
@@ -348,7 +350,7 @@ export class RequirementsSources {
         const owners: ArchitectureElement[] = model.elements.filter(
           (element: ArchitectureElement): boolean =>
             element.files.some((declaration: string): boolean =>
-              matchesFile(relativePath, declaration),
+              ArchitectureFiles.matches(relativePath, declaration),
             ),
         );
         const related: Set<string> = new Set(
@@ -428,14 +430,14 @@ export class RequirementsSources {
         (relativePath: string): boolean =>
           !boundTargets.has(relativePath) &&
           pendingDeclarations.some((declaration: string): boolean =>
-            matchesFile(relativePath, declaration),
+            ArchitectureFiles.matches(relativePath, declaration),
           ),
       ),
     };
   }
 
   private static connectReviewScope(
-    model: ArchitectureDeclarations,
+    model: TraceArchitecture,
     pendingReach: ArchitectureReachability,
     requiredReach: ArchitectureReachability,
     pendingSeeds: ReadonlySet<string>,
@@ -455,7 +457,7 @@ export class RequirementsSources {
     return pendingCode;
   }
 
-  private static coverageScope(model: ArchitectureDeclarations): CoverageScope {
+  private static coverageScope(model: TraceArchitecture): CoverageScope {
     const domains: ReadonlySet<string> = new Set(
       model.elements
         .filter((element: ArchitectureElement): boolean =>
@@ -581,7 +583,7 @@ export class RequirementsSources {
         ),
       ),
     ];
-    const originals: Map<string, string> = RequirementsSources.readMany(
+    const originals: Map<string, string> = WorkspaceTree.readMany(
       repositoryFullPath,
       originalPaths,
       revision,
@@ -607,6 +609,11 @@ export class RequirementsSources {
     const projectionPaths: readonly string[] = [
       ...new Set([
         ...boundRelativePaths,
+        ...this.model.elements
+          .flatMap((element) =>
+            element.code.map((binding) => binding.relativePath),
+          )
+          .filter((relativePath) => this.files.includes(relativePath)),
         ...Array.from(reviewTargets.values()).flatMap(
           (targets: readonly ArchitectureReviewTarget[]): readonly string[] =>
             targets.map(
@@ -615,11 +622,14 @@ export class RequirementsSources {
         ),
       ]),
     ];
-    const sources: ReadonlyMap<string, string> = RequirementsSources.readMany(
+    const sources: ReadonlyMap<string, string> = WorkspaceTree.readMany(
       repositoryFullPath,
       projectionPaths,
       revision,
     );
+    const diagnostics = ArchitectureFiles.codeReferences(this.model, sources);
+    if (diagnostics.length)
+      throw new CommandDiagnosticsFailure("architecture-code", diagnostics);
     const slices: ReadonlyMap<string, readonly RequirementsSlice[]> =
       Map.groupBy(
         RequirementsSources.slices(boundRelativePaths, sources, Option.none()),
@@ -837,7 +847,7 @@ export class RequirementsSources {
         JSON.parse(
           Option.getOrThrow(
             Option.fromUndefinedOr(
-              RequirementsSources.readMany(
+              WorkspaceTree.readMany(
                 repositoryFullPath,
                 [RequirementsConfig.bindingsRelativePath],
                 revision,
@@ -1058,7 +1068,8 @@ export class RequirementsSources {
             const pattern: string =
               field.key === "sourcePath" ? value + "/" : value;
             const members: readonly string[] = files.filter(
-              (file: string): boolean => matchesFile(file, pattern),
+              (file: string): boolean =>
+                ArchitectureFiles.matches(file, pattern),
             );
             if (members.length > 0)
               return members.map((file: string): string =>
@@ -1215,11 +1226,11 @@ export class RequirementsSources {
     )
       ? Option.some(
           await (
-            await project().architecture(repositoryFullPath, Option.none())
+            await ArchitectureProject.load(repositoryFullPath, Option.none())
           ).model.reviewTargets(),
         )
       : Option.none();
-    const sources: ReadonlyMap<string, string> = RequirementsSources.readMany(
+    const sources: ReadonlyMap<string, string> = WorkspaceTree.readMany(
       repositoryFullPath,
       relativePaths,
       Option.none(),
@@ -1237,52 +1248,5 @@ export class RequirementsSources {
         slice.fragments,
       ),
     }));
-  }
-
-  /**
-   * @throws {Failure<"git", { object: string; }>} git cat-file 输出不符合 batch 协议。
-   * @throws {Failure<"git", {}>} git cat-file 输出包含未消费内容。
-   */
-  private static readMany(
-    repositoryFullPath: string,
-    relativePaths: readonly string[],
-    revision: Option.Option<string>,
-  ): Map<string, string> {
-    return Option.match(revision, {
-      onSome:
-        /**
-         * @throws {Failure<"git", { object: string; }>} git cat-file 输出不符合 batch 协议。
-         * @throws {Failure<"git", {}>} git cat-file 输出包含未消费内容。
-         */
-        (tree: string): Map<string, string> => {
-          const objects: ReadonlyMap<string, string> = Git.blobs(
-            repositoryFullPath,
-            relativePaths.map(
-              (relativePath: string): string => tree + ":" + relativePath,
-            ),
-          );
-          return new Map(
-            relativePaths.map(
-              (relativePath: string): readonly [string, string] => [
-                relativePath,
-                Option.getOrThrow(
-                  Option.fromUndefinedOr(
-                    objects.get(tree + ":" + relativePath),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      onNone: (): Map<string, string> =>
-        new Map(
-          relativePaths.map(
-            (relativePath: string): readonly [string, string] => [
-              relativePath,
-              readFileSync(join(repositoryFullPath, relativePath), "utf8"),
-            ],
-          ),
-        ),
-    });
   }
 }

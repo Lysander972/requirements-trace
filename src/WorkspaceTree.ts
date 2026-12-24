@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { Failure } from "./Failure.ts";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -157,5 +158,51 @@ export class WorkspaceTree {
         };
       },
     );
+  }
+  /**
+   * @throws {Failure<"git", { object: string; }>} git cat-file 输出不符合 batch 协议。
+   * @throws {Failure<"git", {}>} git cat-file 输出包含未消费内容。
+   */
+  public static readMany(
+    repositoryFullPath: string,
+    relativePaths: readonly string[],
+    revision: Option.Option<string>,
+  ): Map<string, string> {
+    return Option.match(revision, {
+      onSome:
+        /**
+         * @throws {Failure<"git", { object: string; }>} git cat-file 输出不符合 batch 协议。
+         * @throws {Failure<"git", {}>} git cat-file 输出包含未消费内容。
+         */
+        (tree: string): Map<string, string> => {
+          const objects: ReadonlyMap<string, string> = Git.blobs(
+            repositoryFullPath,
+            relativePaths.map(
+              (relativePath: string): string => tree + ":" + relativePath,
+            ),
+          );
+          return new Map(
+            relativePaths.map(
+              (relativePath: string): readonly [string, string] => [
+                relativePath,
+                Option.getOrThrow(
+                  Option.fromUndefinedOr(
+                    objects.get(tree + ":" + relativePath),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      onNone: (): Map<string, string> =>
+        new Map(
+          relativePaths.map(
+            (relativePath: string): readonly [string, string] => [
+              relativePath,
+              readFileSync(join(repositoryFullPath, relativePath), "utf8"),
+            ],
+          ),
+        ),
+    });
   }
 }

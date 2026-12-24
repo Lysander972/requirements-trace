@@ -23,7 +23,25 @@ Run from the repository root. Build writes HTML and needs.json under `_build/req
 
 The example includes the workflow, scoring criteria, bindings and Chinese Gherkin steps. Keep UUIDs stable. Use the six configured RST directives from source through verification, and point each downstream item at its immediate upstream items with `:implements:`. The supported document subset includes toctree, note, code-block, needimport and needtable. Use a single needimport for the generated source data. The HTML view presents author text, code, navigation and a linked requirements index. The JSON graph preserves the original content and both edge directions.
 
-Keep TypeScript selectors in `versions.2.designs` in bindings.json. Run `slices src/file.ts` to list available declarations. Architecture bindings require a host model. Use `withProject(host, () => RequirementsCli.run(root, args))` to supply the project's architecture snapshot, glossary validator and scenario executor. Each invocation has its own asynchronous scope. The standalone CLI loads the named export `register` from `requirements/steps.mjs` for executable scenarios. Use only trusted projects when executing their steps.
+Keep TypeScript selectors in `versions.2.designs` in bindings.json. Run `slices src/file.ts` to list available declarations. Use `withProject(host, () => RequirementsCli.run(root, args))` to supply the project glossary validator and scenario executor. Each invocation has its own asynchronous scope. The standalone CLI loads the named export `register` from `requirements/steps.mjs` for executable scenarios. Use only trusted projects when executing their steps.
+
+## Architecture and code alignment
+
+Put a LikeC4 project in `tools/**/*.c4`, with one `model.c4`. The package loads the model, TypeScript sources, and requirements from the same Git snapshot. A requirements-only project can omit the model. Run `requirements-trace architecture` for file ownership, symbol roles, real TypeScript dependencies and declared dependency edges. The dependency check uses the root tsconfig.json. The library exports the same checks from `@lilysandros/requirements-trace/CheckArchitecture`.
+
+Mark the root system with `checks 'selfcheck'` and its sourcePath. Use files and sourcePath on source containers, and specPath with files on documentation containers under requirements/sources. Link each source container to its specification. Use `coverage` to inspect ownership and `slices tools/architecture/model.c4` to list projection targets.
+
+For a design UUID, use an array of bindings in `versions.2.designs`. For example:
+
+```json
+[
+  {"kind":"architecture","element":"app.math"},
+  {"kind":"architecture","element":"relation::app.math->app.contract"},
+  {"kind":"typescript","relativePath":"tools/math.ts","selector":"MathService/add"}
+]
+```
+
+The matching LikeC4 method declaration is `methods ['tools/math.ts#MathService.add']`. The review projection includes the selected declaration and architecture text. Missing code, incorrect roles and dangling anchors fail even with audit and BDD disabled.
 
 ## Workflow switches
 

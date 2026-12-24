@@ -307,6 +307,146 @@ test("on warns for broken proofs and stale opinions, required blocks, off ignore
   configure("off", false);
   cli("verify");
 });
+
+test("architecture compares actual imports and ownership with declared edges", (t) => {
+  const { cwd, cli } = fixture(t);
+  for (const name of ["alpha", "beta", "architecture"])
+    mkdirSync(join(cwd, "tools", name), { recursive: true });
+  writeFileSync(
+    join(cwd, "tsconfig.json"),
+    JSON.stringify({
+      compilerOptions: {
+        module: "NodeNext",
+        moduleResolution: "NodeNext",
+        allowImportingTsExtensions: true,
+        noEmit: true,
+      },
+    }),
+  );
+  writeFileSync(join(cwd, ".gitignore"), "_build/\n");
+  writeFileSync(
+    join(cwd, "tools/architecture/model.c4"),
+    `specification {
+ element system
+ element container
+ tag tool
+ tag doc
+}
+model {
+ app = system 'App' {
+   #tool description 'Calculator'
+   metadata { checks 'selfcheck' sourcePath 'tools' files ['tools/architecture/model.c4', 'tsconfig.json', '.gitignore'] }
+   alpha = container 'Caller' {
+     #tool description 'Call addition'
+     metadata { sourcePath 'tools/alpha' files ['tools/alpha/*.ts'] }
+   }
+   beta = container 'Math' {
+     #tool description 'Addition'
+     metadata { sourcePath 'tools/beta' files ['tools/beta/*.ts'] }
+   }
+   docs = container 'Requirements' {
+     #doc description 'Specifications'
+     metadata { specPath 'requirements' files ['requirements/'] }
+   }
+ }
+ app.alpha -> app.beta
+}`,
+  );
+  const caller = join(cwd, "tools/alpha/use.ts");
+  writeFileSync(
+    caller,
+    "import {add} from '../beta/math.ts'; export const sum=add(1,2);",
+  );
+  writeFileSync(
+    join(cwd, "tools/beta/math.ts"),
+    "export function add(a:number,b:number){return a+b}",
+  );
+  cli("architecture");
+  writeFileSync(caller, "export const sum=3;");
+  assert.match(
+    cli("architecture", undefined, false).stderr,
+    /app.alpha->app.beta: 声明依赖边缺少真实代码依赖/,
+  );
+  writeFileSync(join(cwd, "unowned.ts"), "export const n=1;");
+  assert.match(
+    cli("architecture", undefined, false).stderr,
+    /unowned.ts: 未在架构模型中登记/,
+  );
+});
+
+test("LikeC4 relations and code declarations share the reviewed Git snapshot", (t) => {
+  const { cwd, cli, git, configure } = fixture(t);
+  const bindings = join(cwd, "requirements/bindings.json");
+  const data = JSON.parse(readFileSync(bindings, "utf8"));
+  const refs = (data.versions["2"].designs[designId] = [
+    { kind: "architecture", element: "app.math" },
+    { kind: "architecture", element: "relation::app.math->app.contract" },
+    {
+      kind: "typescript",
+      relativePath: "tools/math.ts",
+      selector: "MathService/add",
+    },
+  ]);
+  writeFileSync(bindings, JSON.stringify(data));
+  mkdirSync(join(cwd, "tools/architecture"), { recursive: true });
+  mkdirSync(join(cwd, "requirements/sources/math"), { recursive: true });
+  writeFileSync(join(cwd, "requirements/sources/math/spec.md"), "# Sum\n");
+  const model = join(cwd, "tools/architecture/model.c4");
+  const code = join(cwd, "tools/math.ts");
+  const source =
+    "export class MathService { public add(a:number,b:number):number { return a+b } }";
+  writeFileSync(code, source);
+  writeFileSync(
+    model,
+    `specification {
+ element system
+ element container
+ tag tool
+ tag doc
+}
+model {
+ app = system 'Calculator' {
+   description 'Arithmetic'
+   metadata { checks 'selfcheck' sourcePath 'tools' }
+   math = container 'Math' {
+     #tool description 'Integer addition'
+     metadata { sourcePath 'tools' files ['tools/*.ts'] methods ['tools/math.ts#MathService.add'] }
+   }
+   contract = container 'Contract' {
+     #doc description 'Math requirements'
+     metadata { specPath 'requirements/sources/math' files ['requirements/sources/math/spec.md'] }
+   }
+ }
+ app.math -> app.contract 'implements addition'
+}`,
+  );
+  git("add", "tools", "requirements");
+  cli("check");
+  const coverage = JSON.parse(cli("coverage").stdout);
+  assert.deepEqual(
+    coverage.subjects.find((item) => item.relativePath === "tools/math.ts")
+      .domains,
+    ["requirements/sources/math/spec.md"],
+  );
+  writeFileSync(code, source.replace("public", "private"));
+  assert.match(cli("check", undefined, false).stderr, /声明类别不符/);
+  const review = JSON.parse(cli("review audit --id " + designId).stdout);
+  assert.match(review.projections[designId], /Integer addition/);
+  assert.match(review.projections[designId], /implements addition/);
+  assert.match(review.projections[designId], /public add/);
+  assert.doesNotMatch(review.projections[designId], /return a\+b/);
+  configure("off", false);
+  writeFileSync(code, source.replace("add", "subtract"));
+  assert.match(cli("verify", undefined, false).stderr, /代码对应不存在/);
+  writeFileSync(code, source);
+  refs[1].element = "relation::app.contract->app.math";
+  writeFileSync(bindings, JSON.stringify(data));
+  assert.match(cli("check", undefined, false).stderr, /架构锚定目标不存在/);
+  refs[1].element = "relation::app.math->app.contract";
+  refs[2].selector = "MathService/subtract";
+  writeFileSync(bindings, JSON.stringify(data));
+  assert.match(cli("check", undefined, false).stderr, /切片不存在/);
+});
 test("with BDD enabled a failing step blocks advisory verification", (t) => {
   const { file, text, configure, cli } = fixture(t);
   configure("on", true);

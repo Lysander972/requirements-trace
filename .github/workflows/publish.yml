@@ -59,5 +59,12 @@ jobs:
             exit 0
           fi
           npm publish "$archive" --access public --provenance
-          actual=$(npm view "$name@$version" dist.integrity --prefer-online)
-          test "$actual" = "$expected"
+          # npm accepts a release before it appears in registry metadata.
+          for delay in 1 2 4 8 16 32 64; do
+            if actual=$(npm view "$name@$version" dist.integrity --prefer-online --fetch-retries=0); then
+              test "$actual" = "$expected"
+              exit 0
+            fi
+            sleep "$delay"
+          done
+          test "$(npm view "$name@$version" dist.integrity --prefer-online)" = "$expected"

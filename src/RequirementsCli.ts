@@ -1,3 +1,4 @@
+import { CommandDiagnosticsFailure } from "./CommandDiagnosticsFailure.ts";
 import { Failure } from "./Failure.ts";
 import { parseArgs } from "node:util";
 import { readFileSync } from "node:fs";
@@ -76,6 +77,7 @@ enum RequirementsCommand {
   Bdd = "bdd",
   Debt = "debt",
   Slices = "slices",
+  Architecture = "architecture",
 }
 // jscpd:ignore-end
 
@@ -108,6 +110,25 @@ export class RequirementsCli {
       .enum(RequirementsCommand)
       .parse(args[0]);
     switch (command) {
+      case RequirementsCommand.Architecture: {
+        z.tuple([z.literal("architecture")]).parse(args);
+        const { ArchitectureProject } =
+          await import("./ArchitectureProject.ts");
+        const { ArchitectureFiles } = await import("./ArchitectureFiles.ts");
+        const { CheckArchitecture } = await import("./CheckArchitecture.ts");
+        const { model, files } = await ArchitectureProject.load(
+          repositoryFullPath,
+          Option.none(),
+        );
+        const { violations } = ArchitectureFiles.inspect(
+          model,
+          repositoryFullPath,
+          files,
+        );
+        if (violations.length)
+          throw new CommandDiagnosticsFailure("architecture-files", violations);
+        return CheckArchitecture.run(model, repositoryFullPath, files);
+      }
       case RequirementsCommand.Slices:
         return RequirementsCli.slices(repositoryFullPath, args);
       case RequirementsCommand.RewriteStart:

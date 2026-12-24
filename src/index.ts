@@ -1,8 +1,13 @@
+export { withProject, type TraceProject } from "./Project.ts";
 export {
-  withProject,
-  type TraceProject,
+  ArchitectureProject,
   type ArchitectureSnapshot,
-} from "./Project.ts";
+} from "./ArchitectureProject.ts";
+export {
+  ArchitectureRules,
+  type ArchitectureDeclarations,
+} from "./ArchitectureRules.ts";
+export { ArchitectureFiles } from "./ArchitectureFiles.ts";
 export { RequirementsCli } from "./RequirementsCli.ts";
 export { RequirementsBuilder } from "./RequirementsBuilder.ts";
 export { RequirementsSources } from "./RequirementsSources.ts";

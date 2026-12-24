@@ -4,7 +4,7 @@ import { join, relative } from "node:path";
 import { Option } from "effect";
 import { Git } from "./Git.ts";
 import { WorkspaceTree } from "./WorkspaceTree.ts";
-import { matchesFile } from "./Project.ts";
+import { ArchitectureFiles } from "./ArchitectureFiles.ts";
 import type { RequirementsConfiguration } from "./RequirementsConfig.ts";
 import { RequirementsConfig } from "./RequirementsConfig.ts";
 import { RequirementsDoctor } from "./RequirementsDoctor.ts";
@@ -716,7 +716,7 @@ export class RequirementsDebt {
           .split("\n")
           .filter((file: string): boolean =>
             ownership.pending.some((pattern: string): boolean =>
-              matchesFile(file, pattern),
+              ArchitectureFiles.matches(file, pattern),
             ),
           ),
     });
