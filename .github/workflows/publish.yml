@@ -34,6 +34,7 @@ jobs:
 
   publish:
     needs: verify
+    concurrency: npm-release
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     permissions:
@@ -48,23 +49,34 @@ jobs:
         with:
           name: npm-package
       - name: Publish new versions through npm trusted publishing
+        id: upload
         run: |
           name=$(jq -r '.[0].name' package-info.json)
           version=$(jq -r '.[0].version' package-info.json)
           archive=$(jq -r '.[0].filename' package-info.json)
-          expected=$(jq -r '.[0].integrity' package-info.json)
           versions=$(npm view "$name" versions --json --prefer-online)
           if jq -e --arg v "$version" 'index($v) != null' <<< "$versions" > /dev/null; then
             echo "$name@$version is already published"
             exit 0
           fi
           npm publish "$archive" --access public --provenance
-          # npm accepts a release before it appears in registry metadata.
-          for delay in 1 2 4 8 16 32 64; do
-            if actual=$(npm view "$name@$version" dist.integrity --prefer-online --fetch-retries=0); then
+          echo "published=true" >> "$GITHUB_OUTPUT"
+      - name: Verify the accepted archive after npm processing
+        if: steps.upload.outputs.published == 'true'
+        timeout-minutes: 15
+        run: |
+          id=$(jq -r '.[0].id' package-info.json)
+          expected=$(jq -r '.[0].integrity' package-info.json)
+          # An accepted upload can take several minutes to appear in the public index.
+          for delay in 5 10 20 40 80 120 120 120 120; do
+            if actual=$(npm view "$id" dist.integrity --prefer-online --fetch-retries=0 2>registry-error.log); then
               test "$actual" = "$expected"
               exit 0
             fi
+            if ! grep -q 'E404' registry-error.log; then
+              cat registry-error.log >&2
+              exit 1
+            fi
             sleep "$delay"
           done
-          test "$(npm view "$name@$version" dist.integrity --prefer-online)" = "$expected"
+          test "$(npm view "$id" dist.integrity --prefer-online)" = "$expected"
