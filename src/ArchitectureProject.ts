@@ -10,6 +10,7 @@ import { Failure } from "./Failure.ts";
 
 export type TraceArchitecture = Pick<
   ArchitectureDeclarations,
+  | "guardedRelativePaths"
   | "elements"
   | "containers"
   | "edges"
@@ -41,6 +42,7 @@ export class ArchitectureProject {
     return {
       files: input.files,
       model: {
+        guardedRelativePaths: ["requirements/"],
         elements: [],
         containers: [],
         edges: [],

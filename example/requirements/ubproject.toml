@@ -68,6 +68,7 @@ default = ""
 [workflow]
 audit = "required"
 bdd = true
+require_all_staged = false
 exempt_status = ["retired"]
 release_disallow_status = ["draft"]
 orphan_exempt_types = ["verification"]

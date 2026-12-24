@@ -31,6 +31,7 @@ interface TraceOptions {
   readonly bdd: boolean;
 }
 interface RequirementsWorkflow extends TraceOptions {
+  readonly requireAllStaged: boolean;
   readonly exemptStatus: readonly string[];
   readonly releaseDisallowStatus: readonly string[];
   readonly orphanExemptTypes: readonly string[];
@@ -79,6 +80,7 @@ interface RawLifecycle {
 }
 
 interface RawWorkflow extends TraceOptions {
+  readonly require_all_staged: boolean;
   readonly exempt_status: readonly string[];
   readonly release_disallow_status: readonly string[];
   readonly orphan_exempt_types: readonly string[];
@@ -166,6 +168,7 @@ export class RequirementsConfig {
     // Git snapshots predating these settings enforced audit debt and executed BDD.
     audit: z.enum(["off", "on", "required"]).default("required"),
     bdd: z.boolean().default(true),
+    require_all_staged: z.boolean().default(true),
     exempt_status: z.array(z.string()).default([]),
     release_disallow_status: z.array(z.string()).default([]),
     orphan_exempt_types: z.array(z.string()).default([]),
@@ -244,6 +247,7 @@ export class RequirementsConfig {
       workflow: {
         audit,
         bdd: document.workflow.bdd,
+        requireAllStaged: document.workflow.require_all_staged,
         exemptStatus: document.workflow.exempt_status,
         releaseDisallowStatus: document.workflow.release_disallow_status,
         orphanExemptTypes: document.workflow.orphan_exempt_types,
@@ -323,8 +327,12 @@ export class RequirementsConfig {
   }
 
   public static readDocument(requirementsFullPath: string): RawDocument {
-    return RequirementsConfig.DOCUMENT_SCHEMA.parse(
-      parse(readFileSync(join(requirementsFullPath, "ubproject.toml"), "utf8")),
+    return RequirementsConfig.parseDocument(
+      readFileSync(join(requirementsFullPath, "ubproject.toml"), "utf8"),
     );
+  }
+
+  public static parseDocument(text: string): RawDocument {
+    return RequirementsConfig.DOCUMENT_SCHEMA.parse(parse(text));
   }
 }

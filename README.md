@@ -45,12 +45,13 @@ The matching LikeC4 method declaration is `methods ['tools/math.ts#MathService.a
 
 ## Workflow switches
 
-Set both options in the existing `[workflow]` section of `requirements/ubproject.toml`.
+Set these options in the existing `[workflow]` section of `requirements/ubproject.toml`.
 
 ```toml
 [workflow]
 audit = "on"
 bdd = true
+require_all_staged = false
 ```
 
 | audit | Behavior |
@@ -60,6 +61,8 @@ bdd = true
 | `"required"` | Enforce review debt against Git. Strict verification checks every item. |
 
 The boolean `bdd` controls extraction, lint, coverage and execution independently. When false, Gherkin stays visible as code in HTML and `bdd lint` and `bdd run` report a skip. Graph integrity and structural debt checks remain active in every mode. Explicit Git targets use their own configuration. Snapshots without switches retain the original required audit and enabled BDD. Remove the old unused `quality.enabled` field when updating your configuration.
+
+The boolean `require_all_staged` controls the commit gate and `verify index`. It defaults to true. When enabled, unstaged edits, deletions and untracked files in the LikeC4 guarded paths block the gate. Projects without a model check `requirements/`. When disabled, drafts can stay in the working tree. Git supplies the staged configuration, architecture, code and review inputs. Changing the index during verification still fails. Stage the configuration change for it to take effect.
 
 ## Review
 

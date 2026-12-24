@@ -8,6 +8,7 @@ import { z } from "zod";
 import { Option } from "effect";
 import { spawnSync } from "node:child_process";
 import { Git } from "./Git.ts";
+import { WorkspaceFiles } from "./WorkspaceFiles.ts";
 import { WorkspaceTree } from "./WorkspaceTree.ts";
 import { RequirementsConfig } from "./RequirementsConfig.ts";
 import { project } from "./Project.ts";
@@ -233,6 +234,15 @@ export class RequirementsCli {
           repositoryFullPath,
           revision,
         );
+        if (
+          command === RequirementsCommand.Verify &&
+          Option.contains(selected, "index")
+        )
+          WorkspaceFiles.requireStaged(
+            sources.model,
+            repositoryFullPath,
+            Option.getOrThrow(revision),
+          );
         const ownership: Option.Option<RequirementsOwnership> =
           RequirementsCli.validateOwnership(command, sources);
         await sources.generate(sourceRelativePath);

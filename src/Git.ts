@@ -4,7 +4,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import type { SpawnSyncReturns } from "node:child_process";
 import { Option } from "effect";
 import { z } from "zod";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 
 /** @anchor review-propagation */
@@ -154,18 +154,6 @@ export class Git {
       "--git-path",
       name,
     ]);
-  }
-
-  /** @anchor execution-snapshot */
-  public static alternateIndex(repositoryFullPath: string): boolean {
-    const gitDirectoryFullPath: string = Git.run(repositoryFullPath, [
-      "rev-parse",
-      "--absolute-git-dir",
-    ]);
-    return (
-      resolve(Git.privatePath(repositoryFullPath, "index")) !==
-      resolve(gitDirectoryFullPath, "index")
-    );
   }
 
   /**

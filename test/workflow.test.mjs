@@ -256,6 +256,46 @@ test("snapshot modes are independent and optional audit still issues tickets", (
   cli("bdd lint", undefined, false);
   cli("bdd lint index");
 });
+test("verify index enforces the staged policy for partial edits and untracked files", (t) => {
+  const { cwd, settings, file, cli, git, text } = fixture(t);
+  const config = parse(readFileSync(settings, "utf8"));
+  const draft = join(cwd, "requirements/draft.rst");
+  const setPolicy = (value) => {
+    config.workflow.require_all_staged = value;
+    writeFileSync(settings, stringify(config));
+  };
+  setPolicy(true);
+  git("add", "requirements/ubproject.toml");
+  writeFileSync(file, text.replace("两个整数", "三个整数"));
+  writeFileSync(draft, "Draft");
+  const rejected = () => cli("verify index", undefined, false).stderr;
+  const diagnostic = rejected();
+  assert.match(diagnostic, /治理输入尚未全部暂存/);
+  assert.match(diagnostic, /requirements\/index.rst/);
+  assert.match(diagnostic, /requirements\/draft.rst/);
+  setPolicy(false);
+  assert.match(rejected(), /治理输入尚未全部暂存/);
+  git("add", "requirements/ubproject.toml");
+  setPolicy(true);
+  const index = git("write-tree");
+  cli("verify index");
+  const batch = JSON.parse(cli("review audit --id " + sourceId).stdout);
+  assert.equal(batch.documents[sourceId].body.trim(), "1. 返回两个整数之和。");
+  assert.deepEqual(git("write-tree"), index);
+  assert.equal(readFileSync(draft, "utf8"), "Draft");
+  writeFileSync(file, text.replace("zh-CN", "en"));
+  git("add", "requirements/index.rst");
+  writeFileSync(file, text);
+  assert.match(rejected(), /zh-CN/);
+  cli("verify HEAD");
+  setPolicy("false");
+  assert.match(cli("check", undefined, false).stderr, /require_all_staged/);
+  delete config.workflow.require_all_staged;
+  writeFileSync(settings, stringify(config));
+  git("add", "requirements/ubproject.toml");
+  assert.match(rejected(), /治理输入尚未全部暂存/);
+});
+
 test("switches do not exempt structural debt or accept unknown settings", (t) => {
   const { cli, configure, file, text } = fixture(t);
   for (const mode of ["on", "off"]) {

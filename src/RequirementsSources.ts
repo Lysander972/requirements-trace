@@ -170,7 +170,7 @@ export class RequirementsSources {
     private readonly repositoryFullPath: string,
     private readonly revision: Option.Option<string>,
     private readonly bindings: BindingVersion,
-    private readonly model: TraceArchitecture,
+    public readonly model: TraceArchitecture,
     private readonly files: readonly string[],
     private readonly reviewTargets: ReadonlyMap<
       string,

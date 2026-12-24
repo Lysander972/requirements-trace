@@ -1,6 +1,8 @@
 import { Failure } from "./Failure.ts";
 import { Option } from "effect";
 import { ArchitectureFiles } from "./ArchitectureFiles.ts";
+import { RequirementsConfig } from "./RequirementsConfig.ts";
+import { WorkspaceTree } from "./WorkspaceTree.ts";
 import { Git } from "./Git.ts";
 import {
   ArchitecturePurpose,
@@ -107,9 +109,22 @@ export class WorkspaceFiles {
    * @throws {Failure<"workspace-files", { changes: readonly string[]; }>} 治理输入尚未全部暂存。
    */
   public static requireStaged(
-    model: ReadonlyDeep<ArchitectureDeclarations>,
+    model: ReadonlyDeep<Pick<ArchitectureDeclarations, "guardedRelativePaths">>,
     repositoryFullPath: string,
+    revision: string = "",
   ): void {
+    const configRelativePath =
+      RequirementsConfig.projectRelativePath + "/ubproject.toml";
+    // Architecture-only repositories enforce staging without a requirements project.
+    const [config] = WorkspaceTree.list(repositoryFullPath, revision, [
+      configRelativePath,
+    ]);
+    if (config !== undefined) {
+      const document = RequirementsConfig.parseDocument(
+        Git.treeFile(repositoryFullPath, revision, configRelativePath),
+      );
+      if (!document.workflow.require_all_staged) return;
+    }
     const unstaged: string[] = Git.run(repositoryFullPath, [
       "diff",
       "--name-only",
